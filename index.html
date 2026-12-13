@@ -7469,7 +7469,7 @@ window.AC_MAP_IMG = {
     };
     $('coach').onclick = openCoach;
     $('lock').onclick = () => { EC.toggleLock(r); renderRun(); };
-    $('go').onclick = () => { if (S.phase === 'playoff') { renderPlayoffs(); return; } openPick(); };
+    $('go').onclick = () => { if (S.phase === 'playoff') { renderPlayoffs(); return; } if (S.major && S.major.nextOpp) S.major.opp = S.major.nextOpp; openPick(); };
     if (S.sheet != null) openSheet(S.sheet);
     startSlides();
   }
@@ -9763,6 +9763,24 @@ window.AC_MAP_IMG = {
     if (actor === 'b') setTimeout(aiVetoPick, 500);
   }
 
+  document.addEventListener('click', function (e) {
+    const t = e.target;
+    if (!t || !t.closest || !S.veto) return;
+    const id = t.closest('#vT') ? 'T' : t.closest('#vCT') ? 'CT' : null;
+    if (!id) return;
+    const v = S.veto;
+    if (v.deciderAsk) {
+      const d = v.deciderAsk; v.deciderAsk = null; v.decider = { map: d.map, aSide: id };
+      v.log.push({ by: 'a', type: 'left', map: D.MAPS.find(m => m.id === d.map) });
+      completeVeto();
+      return;
+    }
+    if (v.sideAsk) {
+      const s0 = v.sideAsk; v.sideAsk = null; v.picks.push({ map: s0.map, by: 'b', aSide: id });
+      nextVetoStep();
+    }
+  });
+
   function renderVeto() {
     if (!S.veto) return;
     const v = S.veto;
@@ -9934,20 +9952,38 @@ window.AC_MAP_IMG = {
     if (!st || !st.bracket) {
       const rest = field.slice(1).sort(() => Math.random() - 0.5);
       const qf = [['我方', rest[0]], [rest[1], rest[2]], [rest[3], rest[4]], [rest[5], rest[6]]];
-      const simWin = (a, b) => {
-        const wa = fixedTeamOf(a) ? 1.15 : 1, wb = fixedTeamOf(b) ? 1.15 : 1;
-        return Math.random() * (wa + wb) < wa ? a : b;
-      };
-      const simScore = bo => {
-        const win = Math.random() < 0.5 ? 2 : 1;
-        return `${Math.max(win, 2)}-${win === 2 ? Math.floor(Math.random() * 2) : 2}`;
-      };
-      const qfRes = qf.map(([a, b], i) => i === 0 ? { a, b, w: null, s: '' } : (() => { const w = simWin(a, b); return { a, b, w, s: simScore(3) }; })());
-      const sf1 = { a: '我方', b: qfRes[1].w, w: null, s: '' };
-      const sf2 = { a: qfRes[2].w, b: qfRes[3].w, w: simWin(qfRes[2].w, qfRes[3].w), s: simScore(3) };
-      const fin = { a: '我方', b: sf2.w, w: null, s: '' };
-      st = S.major.playoff = { round: 0, results: [], opps: [rest[0], qfRes[1].w, sf2.w], bracket: { qf: qfRes, sf: [sf1, sf2], f: fin } };
+      const qfRes = qf.map(([a, b]) => ({ a, b, w: null, s: '' }));
+      const sf1 = { a: '我方', b: '待定', w: null, s: '' };
+      const sf2 = { a: '待定', b: '待定', w: null, s: '' };
+      const fin = { a: '我方', b: '待定', w: null, s: '' };
+      st = S.major.playoff = { round: 0, results: [], opps: [rest[0], null, null], bracket: { qf: qfRes, sf: [sf1, sf2], f: fin } };
     }
+    if (!st.simRound) st.simRound = {};
+    const simWin = (a, b) => {
+      const wa = fixedTeamOf(a) ? 1.15 : 1, wb = fixedTeamOf(b) ? 1.15 : 1;
+      return Math.random() * (wa + wb) < wa ? a : b;
+    };
+    const simScore = bo => {
+      const win = bo === 5 ? 3 : 2;
+      return `${win}-${Math.floor(Math.random() * win)}`;
+    };
+    const simPlayoffRound = rd => {
+      if (st.simRound[rd]) return;
+      st.simRound[rd] = true;
+      const b = st.bracket;
+      if (rd === 0) {
+        b.qf.forEach((mm, i) => { if (i > 0 && !mm.w) { mm.w = simWin(mm.a, mm.b); mm.s = simScore(3); } });
+        b.sf[0].b = b.qf[1].w;
+        b.sf[1].a = b.qf[2].w;
+        b.sf[1].b = b.qf[3].w;
+        st.opps[1] = b.qf[1].w;
+      } else if (rd === 1) {
+        if (!b.sf[1].w) { b.sf[1].w = simWin(b.sf[1].a, b.sf[1].b); b.sf[1].s = simScore(3); }
+        b.f.b = b.sf[1].w;
+        st.opps[2] = b.sf[1].w;
+      }
+    };
+
     const labels = ['八强', '四强', '决赛'];
     const fmt = i => (i === 2 ? 5 : 3);
     const teamRow = (name, score, win, dim) => `<div class="bk-team ${win ? 'w' : ''} ${dim ? 'dim' : ''}">${name === '我方' ? '<i class="lg"></i>' : teamLogoHTML(name, 'bk-logo')}<b>${name}</b><em>${score}</em></div>`;
@@ -9973,11 +10009,11 @@ window.AC_MAP_IMG = {
         </div>
         <div class="bkt-col sf">
           <div class="bkt-title">半决赛</div>
-          <div class="bkt-pair">${st.round >= 1 ? ourMatch(1, st.results[1]) : aiMatch('半决赛', st.bracket.sf[0], 3)}${aiMatch('半决赛', st.bracket.sf[1], 3)}</div>
+          <div class="bkt-pair">${st.round >= 1 ? ourMatch(1, st.results[1]) : tbdSlot}${st.round >= 2 ? aiMatch('半决赛', st.bracket.sf[1], 3) : tbdSlot}</div>
         </div>
         <div class="bkt-col fin">
           <div class="bkt-title">决赛</div>
-          <div class="bkt-pair">${st.round >= 2 ? ourMatch(2, st.results[2]) : aiMatch('决赛', st.bracket.f, 5)}</div>
+          <div class="bkt-pair">${st.round >= 2 ? ourMatch(2, st.results[2]) : tbdSlot}</div>
         </div>
       </div>
       ${st.results[st.round] ? '' : `<div class="pobtns"><button class="btn" id="poGo">开始${labels[st.round]}赛（BO${fmt(st.round)}）</button><button class="btn ghost" id="poShop">去经营</button></div>`}
@@ -10037,6 +10073,7 @@ window.AC_MAP_IMG = {
       }
       S.series = null;
       if (!win) { renderEliminated(labels[s.round]); return; }
+      simPlayoffRound(st.round);
       st.round++;
       { const nx = st.opps[st.round]; if (nx && fixedTeamOf(nx)) rollFixedTeamStars(nx, 0.15); }
       if (st.round >= 3) { S.realChamp = true; renderMajorMVP(); return; }
