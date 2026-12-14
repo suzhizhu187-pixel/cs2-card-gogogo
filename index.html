@@ -6992,7 +6992,8 @@ window.AC_MAP_IMG = {
       rip.style.top = ev.clientY + 'px';
       document.body.appendChild(rip);
     }
-    setTimeout(function () { rip.remove(); }, 560);
+    setTimeout(function () {
+  window.addEventListener("error", e => { try { const t = document.getElementById("toast"); if (t) { t.textContent = "出错：" + (e.message || "未知"); t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 4000); } } catch (_) {} }); rip.remove(); }, 560);
   }, { passive: true });
 })(window);
 
@@ -9741,6 +9742,7 @@ window.AC_MAP_IMG = {
     S.poLineup = EC.toCards(S.run).filter(Boolean);
     const st0 = S.major && S.major.playoff;
     const oppName = st0 ? st0.opps[st0.round] : 'NAVI';
+    S.series = S.series || { round: st0 ? st0.round : 0, fmt, need: Math.ceil(fmt / 2), maps: [], a: 0, b: 0, opp: oppName };
     const ft = fixedTeamOf(oppName);
     S.foe = ft ? fixedCards(ft.players, fixedStarsOf(ft.name)) : E.autoTeam(hashSeed(oppName), ids, 0.9, 0.60, COST_PO_ROUND[st0 ? st0.round : 0]);
     const seq = fmt === 5 ? VETO_A.bo5 : VETO_A.bo3;
@@ -9993,6 +9995,7 @@ window.AC_MAP_IMG = {
       return `${win}-${Math.floor(Math.random() * win)}`;
     };
     const simPlayoffRound = rd => {
+      if (!st.bracket) return;
       if (st.simRound[rd]) return;
       st.simRound[rd] = true;
       const b = st.bracket;
@@ -10008,6 +10011,9 @@ window.AC_MAP_IMG = {
         st.opps[2] = b.sf[1].w;
       }
     };
+
+    simPlayoffRound(0);
+    if (st.round >= 1) simPlayoffRound(1);
 
     const labels = ['八强', '四强', '决赛'];
     const fmt = i => (i === 2 ? 5 : 3);
@@ -10098,7 +10104,6 @@ window.AC_MAP_IMG = {
       }
       S.series = null;
       if (!win) { renderEliminated(labels[s.round]); return; }
-      simPlayoffRound(st.round);
       st.round++;
       { const nx = st.opps[st.round]; if (nx && fixedTeamOf(nx)) rollFixedTeamStars(nx, 0.15); }
       if (st.round >= 3) { S.realChamp = true; renderMajorMVP(); return; }
@@ -10119,8 +10124,11 @@ window.AC_MAP_IMG = {
         const res = EC.autoLineup(S.run);
         if (!res.ok) { toast('替补席不足 5 人，先去商店买人'); return; }
       }
-      const nx = S.series.plan[S.series.maps.length];
-      if (nx) startMatch(nx.mapId, nx.aSide); else openBP();
+      const nx = S.series && S.series.plan ? S.series.plan[S.series.maps.length] : null;
+      try {
+        if (nx) startMatch(nx.mapId, nx.aSide);
+        else { toast('系列赛地图用完了'); renderPlayoffs(); }
+      } catch (err) { toast('下一张图启动失败：' + err.message); }
     };
   }
 
