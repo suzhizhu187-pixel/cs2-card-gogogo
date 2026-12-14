@@ -7099,7 +7099,7 @@ window.AC_MAP_IMG = {
           </ul>
           <button class="btn intro-go" id="introGo">开始征程</button>
           <p class="hint">数据与规则为自研模拟，非官方产品 · build 1796736078</p>
-          <p class="hint" style="display:none">预览：<a id="previewChamp" class="pv">冠军</a> · <a data-pvstage="1" class="pv">Stage1 出局</a> · <a data-pvstage="2" class="pv">Stage2 出局</a> · <a data-pvstage="3" class="pv">Stage3 出局</a> · <a id="previewOut" class="pv">淘汰赛出局</a> · <a id="previewPO" class="pv">淘汰赛对阵</a> · <a id="previewMVP" class="pv">MVP预览</a> · <a id="previewTraits" class="pv">羁绊预览</a> · <a id="previewStats" class="pv">赛后数据</a> · <a id="previewStar" class="pv">升星预览</a> · <a id="previewStar3" class="pv">三星预览</a> · <a id="previewArt" class="pv">五星卡面</a> · <a id="previewUp" class="pv">五星升星</a> · <a id="previewArt2" class="pv">五星卡面2</a> · <a id="previewSwiss" class="pv">Stage1 瑞士轮</a> · <a id="previewBet" class="pv">罪与罚预测</a> · <a id="previewSinRun" class="pv">罪与罚测试阵容</a> · <a id="previewNewTraits" class="pv">新羁绊预览</a> · <a id="previewSendian" class="pv">森电残躯测试</a> · <a id="previewCheat" class="pv">挂：三星五费</a> · <a id="previewAstralis" class="pv">A队遗魂测试</a></p>
+          <p class="hint">预览：<a id="previewChamp" class="pv">冠军</a> · <a data-pvstage="1" class="pv">Stage1 出局</a> · <a data-pvstage="2" class="pv">Stage2 出局</a> · <a data-pvstage="3" class="pv">Stage3 出局</a> · <a id="previewOut" class="pv">淘汰赛出局</a> · <a id="previewPO" class="pv">淘汰赛对阵</a> · <a id="previewMVP" class="pv">MVP预览</a> · <a id="previewTraits" class="pv">羁绊预览</a> · <a id="previewStats" class="pv">赛后数据</a> · <a id="previewStar" class="pv">升星预览</a> · <a id="previewStar3" class="pv">三星预览</a> · <a id="previewArt" class="pv">五星卡面</a> · <a id="previewUp" class="pv">五星升星</a> · <a id="previewArt2" class="pv">五星卡面2</a> · <a id="previewSwiss" class="pv">Stage1 瑞士轮</a> · <a id="previewBet" class="pv">罪与罚预测</a> · <a id="previewSinRun" class="pv">罪与罚测试阵容</a> · <a id="previewNewTraits" class="pv">新羁绊预览</a> · <a id="previewSendian" class="pv">森电残躯测试</a> · <a id="previewSendianBench" class="pv">森电预览</a> · <a id="previewCheat" class="pv">挂：三星五费</a> · <a id="previewAstralis" class="pv">A队遗魂测试</a></p>
         </div>
       </div>`;
     $('introGo').onclick = renderTeamSelect;
@@ -7123,6 +7123,24 @@ window.AC_MAP_IMG = {
       S.run = r; S.gold = r.gold; S.phase = 'run'; S.foe = null;
       renderRun();
       toast('挂已开：首发 3★ 五费 ×5，金币 999');
+    };
+    $('previewSendianBench').onclick = () => {
+      const r = EC.createRun('sendian-bench', D.COACHES[0].id, 60);
+      r.lineup = [null, null, null, null, null];
+      r.bench = [
+        { id: 's1mple', star: 2 },
+        { id: 'electronic', star: 2 },
+        { id: 'electronic', star: 2 },
+        { id: 'ropz', star: 1 },
+        { id: 'jame', star: 1 },
+        { id: 'broky', star: 1 }
+      ];
+      const shopIds = ['electronic', 'm0nesy', 'niko', 'donk', 'zywoo', 'apex'];
+      r.shop = shopIds.map(id => ({ id, star: 1 }));
+      r.gold = 60;
+      S.run = r; S.gold = r.gold; S.phase = 'run'; S.foe = null;
+      renderRun();
+      toast('预览：备战席 2★s1mple + 双 2★electronic，商店一张 electronic');
     };
     $('previewSendian').onclick = () => {
       const r = EC.createRun('sendian-test', D.COACHES[0].id, 8888);
@@ -7488,9 +7506,15 @@ window.AC_MAP_IMG = {
     }, 4000);
   }
 
+  const TRAIT_ALIAS = { s1mple21: 's1mple', electronic21: 'electronic', device19: 'device', magisk19: 'magisk' };
   function traitCountOf(tr, has) {
-    if (tr.requires && !has(tr.requires)) return 0;
-    return (tr.members || []).filter(m => has(m)).length;
+    const hit = id => {
+      if (has(id)) return true;
+      for (const k in TRAIT_ALIAS) if (TRAIT_ALIAS[k] === id && has(k)) return true;
+      return false;
+    };
+    if (tr.requires && !hit(tr.requires)) return 0;
+    return (tr.members || []).filter(m => hit(m)).length;
   }
 
   const TALENTS = ['zweih', 'jcobbb', 'makazze', 'kyousuke'];
@@ -8373,6 +8397,7 @@ window.AC_MAP_IMG = {
 
   function openPick() {
     try { app.scrollTop = 0; } catch (e) {}
+    try { checkSendian(); } catch (e) {}
     clearInterval(S.slideIv);
     const r = S.run;
     app.className = 'pick-mode team-themed';
