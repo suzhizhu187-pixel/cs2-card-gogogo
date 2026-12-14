@@ -1888,6 +1888,9 @@ img.mono { filter: invert(1) brightness(1.35) contrast(1.05); }
 .mi-line{width:120px;height:2px;margin:18px auto 0;background:linear-gradient(90deg,transparent,#7fe3ff,transparent)}
 @keyframes miIn{from{opacity:0}to{opacity:1}}
 @keyframes miPop{0%{transform:scale(.9);opacity:0}100%{transform:scale(1);opacity:1}}
+
+.intro{position:relative}
+.intro-credit{position:absolute;right:14px;bottom:12px;z-index:6;font-size:11px;line-height:1.2;color:#5b6672;opacity:.8;letter-spacing:.3px;pointer-events:none}
 </style>
 </head>
 <body>
@@ -7085,6 +7088,7 @@ window.AC_MAP_IMG = {
     app.className = '';
     app.innerHTML = `
       <div class="intro">
+        <div class="intro-credit">by:leafspring叶春</div>
         <div class="hero" style="background-image:url(${window.AC_HERO || ''})"></div>
         <div class="hero-shade"></div>
         <div class="intro-body">
